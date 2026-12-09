@@ -726,7 +726,9 @@ This is the {self.profiWiki()}-Template for "{topic.name}".
                     pass
                 markup += f"}}}}"  # end #ask
                 pass
-        markup += "|#default="
+        default_view = getattr(topic, "defaultView", None)
+        # with a defaultView of the topic the generic table is the wikitable viewmode
+        markup += "|wikitable=" if default_view else "|#default="
         markup += f"""{{{{{{!}}}} class='wikitable'
 ! colspan='2' {{{{!}}}}{topic.name}
 {{{{!}}}}-
@@ -761,6 +763,8 @@ This is the {self.profiWiki()}-Template for "{topic.name}".
 {{{{!}}}}&nbsp;{{{{#if:{{{{{{{prop.name}|}}}}}}|{value_markup}|}}}}{link_markup}
 {{{{!}}}}-\n"""
         markup += f"{{{{!}}}}}}\n"  # end of table
+        if default_view:
+            markup += f"|#default={default_view}\n"
         markup += f"""}}}}\n"""  # end of #switch viewmode
 
         if hasattr(topic, "defaultstoremode"):
