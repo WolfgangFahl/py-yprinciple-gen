@@ -417,6 +417,34 @@ class FormTarget(SMWTarget):
 
     """
 
+    def values_from_markup(self, prop: Property) -> str:
+        """
+        get the Page Forms "values from ..." markup for the given property
+
+        Page Forms only knows "values from" with a suffix such as
+        concept, property or category
+        see https://github.com/WolfgangFahl/py-yprinciple-gen/issues/58
+
+        Args:
+            prop (Property): the property to get the markup for
+
+        Returns:
+            str: the values from markup or an empty string
+        """
+        values_from = getattr(prop, "values_from", None)
+        category_prefix = "Category:"
+        if not values_from:
+            markup = ""
+        elif "=" in values_from:
+            # explicit suffix e.g. property=Project name
+            markup = f"|values from {values_from}"
+        elif values_from.startswith(category_prefix):
+            category = values_from[len(category_prefix) :]
+            markup = f"|values from category={category}"
+        else:
+            markup = f"|values from concept={values_from}"
+        return markup
+
     def formTemplate(self, topic: Topic, isMultiple: bool):
         """
         create the SMW page Form markups for the given topic
@@ -435,12 +463,9 @@ class FormTarget(SMWTarget):
 |-
 """
         for prop in topic.propertiesByIndex():
-            values_from_key = "values from="
             if prop.isLink:
                 prop.values_from = f"{prop.topicLink.source}"
                 prop.inputType = "dropdown"
-                values_from_key = "values from concept="
-                pass
             prop_type = getattr(prop, "type", "Text")
             markup += f"""! {prop.label}:
 <!-- {prop_type} {prop.name} -->\n"""
@@ -455,11 +480,7 @@ class FormTarget(SMWTarget):
             mandatory = f"|mandatory" if getattr(prop, "mandatory", None) else ""
             uploadable = f"|uploadable" if getattr(prop, "uploadable", None) else ""
             size = f"|size={prop.size}" if getattr(prop, "size", None) else ""
-            values_from = (
-                f"|{values_from_key}{prop.values_from}"
-                if getattr(prop, "values_from", None)
-                else ""
-            )
+            values_from = self.values_from_markup(prop)
             defaultValue = (
                 f"|default={prop.defaultValue}"
                 if getattr(prop, "defaultValue", None)
@@ -751,7 +772,10 @@ This is the {self.profiWiki()}-Template for "{topic.name}".
                 )
                 pass
             elif prop_type == "Page":
-                link_markup = f"→[[{{{{{{{prop.name}|}}}}}}]]"
+                # no link for an empty value
+                # https://github.com/WolfgangFahl/py-yprinciple-gen/issues/58
+                param = f"{{{{{{{prop.name}|}}}}}}"
+                link_markup = f"{{{{#if:{param}|→[[{param}]]|}}}}"
             else:
                 link_markup = ""
             value_markup = f"{{{{{{{prop.name}}}}}}}"
