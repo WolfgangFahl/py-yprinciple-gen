@@ -36,6 +36,23 @@ class SMWTarget(Target):
             separator = getattr(prop.topicLink, "separator", None)
         return separator
 
+    def is_topic_link(self, prop: "Property") -> bool:
+        """
+        check whether the given property is derived from a topicLink
+
+        a property may declare isLink without being the role of a topicLink
+        see https://github.com/WolfgangFahl/py-yprinciple-gen/issues/59
+
+        Args:
+            prop (Property): the property to check
+
+        Returns:
+            bool: True if the property is a link with a topicLink
+        """
+        topic_link = getattr(prop, "topicLink", None)
+        is_topic_link = bool(prop.isLink) and topic_link is not None
+        return is_topic_link
+
     @classmethod
     def getSMWTargets(cls):
         """
@@ -337,8 +354,8 @@ class ConceptTarget(SMWTarget):
 |name={topic.name}
 |pluralName={topic.getPluralName()}
 |extends={extends_value}
-|icon={topic.icon}
-|iconUrl={getattr(topic,"iconUrl","")}
+|icon={getattr(topic,"icon","") or ""}
+|iconUrl={getattr(topic,"iconUrl","") or ""}
 |documentation={topic.documentation}
 |wikiDocumentation={topic.wikiDocumentation}
 |defaultstoremode={topic.defaultstoremode}
@@ -463,7 +480,7 @@ class FormTarget(SMWTarget):
 |-
 """
         for prop in topic.propertiesByIndex():
-            if prop.isLink:
+            if self.is_topic_link(prop):
                 prop.values_from = f"{prop.topicLink.source}"
                 prop.inputType = "dropdown"
             prop_type = getattr(prop, "type", "Text")
@@ -764,7 +781,7 @@ This is the {self.profiWiki()}-Template for "{topic.name}".
             prop_type = getattr(prop, "type", "Text")
             if (
                 prop_type == "External identifier"
-                or prop.isLink
+                or self.is_topic_link(prop)
                 or self.separator_markup(prop)
             ):
                 link_markup = (

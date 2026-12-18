@@ -4,10 +4,18 @@ Created on 2026-12-17
 @author: wf
 """
 
+import io
+import os
+import tempfile
+from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
+
 from meta.metamodel import Context
 
 from tests.basetest import Basetest
-from yprinciple.smw_targets import SMWTarget
+from yprinciple.smw_targets import FormTarget, SMWTarget
+from yprinciple.ypgen import YPGen
+from yprinciple.ypgenapp import YPGenServer
 
 SIDIF = """Demo isA Context
 "Demo" is name of it
@@ -76,11 +84,11 @@ class TestValuesFrom(Basetest):
     https://github.com/WolfgangFahl/py-yprinciple-gen/issues/58
     """
 
-    def get_markup(self, target_name: str) -> str:
+    def get_markup(self, target_name: str, sidif: str = SIDIF) -> str:
         """
         get the markup of the Task topic for the given target
         """
-        context, error, _errMsg = Context.fromSiDIF(SIDIF, title="Demo")
+        context, error, _errMsg = Context.fromSiDIF(sidif, title="Demo")
         self.assertIsNone(error)
         target = SMWTarget.getSMWTargets()[target_name]
         markup = target.generate(context.topics["Task"])
@@ -116,3 +124,85 @@ class TestValuesFrom(Basetest):
         # separator and TopicLink show the stored values
         for name in ["agents", "team"]:
             self.assertIn("→{{#show: {{FULLPAGENAME}}|?Task " + name + "}}", markup)
+
+    def run_ypgen(self, dry_run: bool = False):
+        """
+        run ypgen to file for the Task topic
+
+        Args:
+            dry_run(bool): if True keep the default dry run mode
+
+        Returns:
+            tuple(int,str,list): exit code, output and the generated files
+        """
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            sidif_path = os.path.join(tmp_dir, "demo.sidif")
+            with open(sidif_path, "w") as sidif_file:
+                sidif_file.write(SIDIF)
+            target_path = os.path.join(tmp_dir, "out")
+            os.mkdir(target_path)
+            cmd = YPGen(config=YPGenServer.get_config(), webserver_cls=YPGenServer)
+            argv = ["--sidif", sidif_path, "--context", "Demo"]
+            argv += ["--topics", "Task", "--targets", "form", "template"]
+            argv += ["-gf", "--targetPath", target_path]
+            if not dry_run:
+                argv.append("-nd")
+            output = io.StringIO()
+            with redirect_stderr(output), redirect_stdout(output):
+                exit_code = cmd.cmd_main(argv)
+            files = sorted(os.listdir(target_path))
+        return exit_code, output.getvalue(), files
+
+    def test_link_without_topiclink(self):
+        """
+        test that isLink without a TopicLink is handled as a plain property
+
+        https://github.com/WolfgangFahl/py-yprinciple-gen/issues/59
+        """
+        values_from = '"Task" is values_from of it\n'
+        sidif = SIDIF.replace(values_from, f"{values_from}true is isLink of it\n")
+        self.assertNotEqual(SIDIF, sidif)
+        for target_name in ["form", "template"]:
+            with self.subTest(target_name=target_name):
+                expected = self.get_markup(target_name)
+                markup = self.get_markup(target_name, sidif=sidif)
+                self.assertEqual(expected, markup)
+
+    def test_exit_code(self):
+        """
+        test that a failed target leads to a short message and an exit code
+
+        https://github.com/WolfgangFahl/py-yprinciple-gen/issues/59
+        """
+        exit_code, output, files = self.run_ypgen()
+        self.assertEqual(0, exit_code)
+        self.assertEqual(["Form:Task.wiki", "Template:Task.wiki"], files)
+        self.assertNotIn("DRY-RUN", output)
+        self.assertIn("2 elements written, 0 skipped, 0 failed", output)
+        with patch.object(FormTarget, "generate", side_effect=ValueError("broken")):
+            exit_code, output, files = self.run_ypgen()
+        self.assertEqual(5, exit_code)
+        self.assertEqual(["Template:Task.wiki"], files)
+        self.assertIn("generating Form for Task failed with broken", output)
+        self.assertIn("1 elements written, 0 skipped, 1 failed", output)
+
+    def test_dry_run_message(self):
+        """
+        test that the default dry run mode is visible
+
+        https://github.com/WolfgangFahl/py-yprinciple-gen/issues/50
+        """
+        exit_code, output, files = self.run_ypgen(dry_run=True)
+        self.assertEqual(0, exit_code)
+        self.assertEqual([], files)
+        self.assertIn("DRY-RUN: nothing will be written", output)
+        self.assertIn("0 elements written, 2 skipped (dry-run), 0 failed", output)
+
+    def test_missing_icon(self):
+        """
+        test that a topic without icon does not lead to a literal None
+
+        https://github.com/WolfgangFahl/py-yprinciple-gen/issues/55
+        """
+        markup = self.get_markup("concept")
+        self.assertIn("|icon=\n|iconUrl=\n", markup)

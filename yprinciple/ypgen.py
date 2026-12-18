@@ -102,12 +102,14 @@ class YPGen(WebserverCmd):
             gen = GeneratorAPI.fromArgs(args)
             if gen.error:
                 print(f"{gen.errmsg}", file=sys.stderr)
-                return 3
+                self.exit_code = 3
+                return True
             dryRun = not args.noDry
             if not gen.context:
                 msg = f"loading context {args.context} failed"
                 print(f"{msg}", file=sys.stderr)
-                return 4
+                self.exit_code = 4
+                return True
             if args.genViaMwApi:
                 gen.generateViaMwApi(
                     target_names=args.targets,
@@ -125,6 +127,8 @@ class YPGen(WebserverCmd):
                 )
             if args.push:
                 gen.push()
+            if gen.failures:
+                self.exit_code = 5
             handled = True
         return handled
 

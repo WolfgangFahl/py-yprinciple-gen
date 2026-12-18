@@ -36,6 +36,7 @@ class GeneratorAPI:
         self.debug = debug
         self.args = None
         self.errmsg = None
+        self.failures = []
 
     @classmethod
     def fromArgs(cls, args) -> "GeneratorAPI":
@@ -164,14 +165,53 @@ class GeneratorAPI:
     def handleFailure(self, ypCell, ex):
         """
         handle the given failure
+
+        Args:
+            ypCell(YpCell): the cell that could not be generated
+            ex(Exception): the reason
         """
-        print(
-            f"Warning ⚠️: generating {ypCell.target} for {ypCell.modelElement} failed with {str(ex)}",
-            file=sys.stderr,
-            flush=True,
-        )
+        msg = f"generating {ypCell.target.name} for {ypCell.modelElement.name} failed with {str(ex)}"
+        self.failures.append(msg)
+        print(f"Warning ⚠️: {msg}", file=sys.stderr, flush=True)
         if self.debug:
             print(traceback.format_exc())
+
+    def get_hint(self, hint: str, dryRun: bool) -> str:
+        """
+        announce the dry run mode (if active) and get the progress hint
+
+        Args:
+            hint(str): the hint to show for each element
+            dryRun(bool): if True nothing will be written
+
+        Returns:
+            str: the hint
+        """
+        if dryRun:
+            hint = f"{hint} (dry-run)"
+            if self.verbose:
+                print("DRY-RUN: nothing will be written - use -nd to switch off")
+        return hint
+
+    def show_summary(self, genResults: list, dryRun: bool, failure_count: int):
+        """
+        show how many elements have been written, skipped and failed
+
+        Args:
+            genResults(list): the generator results
+            dryRun(bool): if True nothing was written
+            failure_count(int): the number of failures
+        """
+        written = 0
+        for genResult in genResults:
+            if getattr(genResult, "path", None) or getattr(genResult, "new_page", None):
+                written += 1
+        skipped = len(genResults) - written
+        reason = " (dry-run)" if dryRun else ""
+        if self.verbose:
+            print(
+                f"{written} elements written, {skipped} skipped{reason}, {failure_count} failed"
+            )
 
     def generateViaMwApi(
         self,
@@ -194,7 +234,9 @@ class GeneratorAPI:
         """
         self.smwAccess.wikiClient.login()
         genResults = []
-        for ypCell in self.yieldYpCells("via Mediawiki Api", target_names, topic_names):
+        failures_before = len(self.failures)
+        hint = self.get_hint("via Mediawiki Api", dryRun)
+        for ypCell in self.yieldYpCells(hint, target_names, topic_names):
             try:
                 genResult = ypCell.generateViaMwApi(
                     smwAccess=self.smwAccess, dryRun=dryRun, withEditor=withEditor
@@ -207,6 +249,8 @@ class GeneratorAPI:
                 genResults.append(genResult)
             except Exception as ex:
                 self.handleFailure(ypCell, ex)
+        failure_count = len(self.failures) - failures_before
+        self.show_summary(genResults, dryRun, failure_count)
         return genResults
 
     def generateToFile(
@@ -235,9 +279,9 @@ class GeneratorAPI:
         if target_dir is None:
             home = Path.home()
             target_dir = f"{home}/wikibackup/{self.wikiId}"
-        for ypCell in self.yieldYpCells(
-            f" to file in {target_dir}", target_names, topic_names
-        ):
+        failures_before = len(self.failures)
+        hint = self.get_hint(f" to file in {target_dir}", dryRun)
+        for ypCell in self.yieldYpCells(hint, target_names, topic_names):
             try:
                 genResult = ypCell.generateToFile(
                     target_dir=target_dir, dryRun=dryRun, withEditor=withEditor
@@ -245,6 +289,8 @@ class GeneratorAPI:
                 genResults.append(genResult)
             except Exception as ex:
                 self.handleFailure(ypCell, ex)
+        failure_count = len(self.failures) - failures_before
+        self.show_summary(genResults, dryRun, failure_count)
         return genResults
 
     def push(self):
