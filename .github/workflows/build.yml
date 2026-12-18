@@ -8,6 +8,8 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  # allow reuse as release gate by upload-to-pypi.yml
+  workflow_call:
 
 env:
   GHACTIONS: ACTIVE

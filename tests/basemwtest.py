@@ -16,6 +16,9 @@ class BaseMediawikiTest(Basetest):
     special mediawiki tests
     """
 
+    # wikis readable without a configured wiki user
+    public_wikis = ["wiki", "cr"]
+
     def setUp(self, debug=False, profile=True):
         Basetest.setUp(self, debug=debug, profile=profile)
 
@@ -35,14 +38,6 @@ class BaseMediawikiTest(Basetest):
                     "scriptPath": "",
                     "version": "MediaWiki 1.35.5",
                 }
-            elif wikiId == "ceur-ws":
-                wikiDict = {
-                    "wikiId": wikiId,
-                    "email": "noreply@nouser.com",
-                    "url": "https://ceur-ws.bitplan.com",
-                    "scriptPath": "",
-                    "version": "MediaWiki 1.35.5",
-                }
             elif wikiId == "cr":
                 wikiDict = {
                     "wikiId": wikiId,
@@ -50,14 +45,6 @@ class BaseMediawikiTest(Basetest):
                     "url": "https://cr.bitplan.com",
                     "scriptPath": "",
                     "version": "MediaWiki 1.35.5",
-                }
-            elif wikiId == "contexts":
-                wikiDict = {
-                    "wikiId": wikiId,
-                    "email": "noreply@nouser.com",
-                    "url": "https://contexts.bitplan.com",
-                    "scriptPath": "",
-                    "version": "MediaWiki 1.39.8",
                 }
             if wikiDict is None:
                 raise Exception(f"wikiId {wikiId} is not known")

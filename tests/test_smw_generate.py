@@ -21,19 +21,6 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
 
     def setUp(self, debug=False, profile=True):
         BaseSemanticMediawikiTest.setUp(self, debug=debug, profile=profile)
-        contexts = {
-            "cr": ["CrSchema", "CrSchema24-08"],
-            "wiki": ["MetaModel"],
-            "contexts": ["CityContext"],
-            "media": ["Meeting"],
-        }
-        self.ccs = {}
-        for wikiId, context_names in contexts.items():
-            self.getWikiUser(wikiId, save=True)
-            for context_name in context_names:
-                self.ccs[f"{wikiId}-{context_name}"] = self.getContextContext(
-                    wikiId, context_name
-                )
 
     def testTargets(self):
         """
@@ -51,7 +38,7 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
         """
         show = self.debug
         # show=True
-        cc = self.ccs["cr-CrSchema24-08"]
+        cc = self.get_cc("cr", "CrSchema24-08")
         for gr in cc.get_markup(
             topic_names=["Event"], target_keys=["concept"], show=show
         ):
@@ -64,7 +51,7 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
         """
         show = self.debug
         # show=True
-        cc = self.ccs["cr-CrSchema"]
+        cc = self.get_cc("cr", "CrSchema")
         for gr in cc.get_markup(
             topic_names=["Event"], target_keys=["template"], show=show
         ):
@@ -77,7 +64,7 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
         """
         show = self.debug
         # show=True
-        cc = self.ccs["cr-CrSchema"]
+        cc = self.get_cc("cr", "CrSchema")
         for gr in cc.get_markup(
             topic_names=["Event"], target_keys=["template"], show=show
         ):
@@ -91,7 +78,7 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
         """
         show = self.debug
         # show=True
-        cc = self.ccs["cr-CrSchema"]
+        cc = self.get_cc("cr", "CrSchema")
         for gr in cc.get_markup(topic_names=["Event"], target_keys=["form"], show=show):
             expected = "{{{field|city|property=Event city|input type=dropdown|values from concept=City}}}"
             self.assertTrue(expected in gr.markup)
@@ -104,7 +91,7 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
         refactor viewmode "masterdetail"
 
         """
-        cc = self.ccs["wiki-MetaModel"]
+        cc = self.get_cc("wiki", "MetaModel")
         show = self.debug
         # show = True
         for gr in cc.get_markup(
@@ -123,7 +110,7 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
         1:N relation using TopicLink separator
 
         """
-        cc = self.ccs["cr-CrSchema"]
+        cc = self.get_cc("cr", "CrSchema")
         show = self.debug
         show = True
         for gr in cc.get_markup(
@@ -142,12 +129,10 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
         a property with a separator needs a list input in the form
         and the separator in its property page
         """
-        cc = self.ccs["cr-CrSchema"]
+        cc = self.get_cc("cr", "CrSchema")
         show = self.debug
         show = True
-        for gr in cc.get_markup(
-            topic_names=["Paper"], target_keys=["form"], show=show
-        ):
+        for gr in cc.get_markup(topic_names=["Paper"], target_keys=["form"], show=show):
             self.assertTrue("|list|delimiter=," in gr.markup)
         prop = cc.context.topics["Paper"].properties["authors"]
         smwTarget = SMWTarget.getSMWTargets()["property"]
@@ -162,7 +147,7 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
         the list of a subobject stored topic shows and sorts by its master
         and offers no form input
         """
-        cc = self.ccs["media-Meeting"]
+        cc = self.get_cc("media", "Meeting")
         show = self.debug
         show = True
         for gr in cc.get_markup(
@@ -183,7 +168,7 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
         the generated property page names the parameter as the
         Property template declares it
         """
-        cc = self.ccs["media-Meeting"]
+        cc = self.get_cc("media", "Meeting")
         show = self.debug
         show = True
         prop = cc.context.topics["HopContent"].properties["screenshot"]
@@ -202,7 +187,7 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
         "extends" and its padding into the template call and rendered
         "extends None" for topics with extends set to None
         """
-        cc = self.ccs["cr-CrSchema24-08"]
+        cc = self.get_cc("cr", "CrSchema24-08")
         show = self.debug
         # show = True
         expected_by_topic = {
@@ -221,6 +206,7 @@ class TestSMWGenerate(BaseSemanticMediawikiTest):
         """
         test the batch generator
         """
+        self.need_wiki("cr")
         cmd = YPGen(
             config=YPGenServer.get_config(),
             webserver_cls=YPGenServer,

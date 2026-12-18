@@ -19,17 +19,13 @@ class TestSMW(BaseSemanticMediawikiTest):
     test Semantic MediaWiki handling
     """
 
-    def setUp(self, debug=False, profile=True):
-        BaseSemanticMediawikiTest.setUp(self, debug=debug, profile=profile)
-        for wikiId in ["wiki", "ceur-ws", "cr"]:
-            self.getWikiUser(wikiId, save=True)
-
     def test_ypCell(self):
         """
         test ypCell
         """
         debug = self.debug
         debug = True
+        self.need_wiki("ceur-ws")
         smwAccess = SMWAccess("ceur-ws", debug=debug)
         counter = Counter()
         for mw_context in smwAccess.getMwContexts().values():
@@ -55,7 +51,7 @@ class TestSMW(BaseSemanticMediawikiTest):
         """
         debug = self.debug
         # debug = True
-        cc = self.getContextContext("cr", "CrSchema")
+        cc = self.get_cc("cr", "CrSchema")
         topic = cc.context.topics["City"]
         withEditor = not self.inPublicCI()
         withEditor = False

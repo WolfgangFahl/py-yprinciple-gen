@@ -42,7 +42,12 @@ class TestDefaultView(Basetest):
         self.assertIn("|#default={{Visitenkarte|name={{{name|}}}}}", markup)
 
     def test_without_default_view(self):
-        context, error, _errMsg = Context.fromSiDIF(SIDIF.replace('"{{Visitenkarte|name={{{name|}}}}}" is defaultView of it\n', ""), title="Demo")
+        context, error, _errMsg = Context.fromSiDIF(
+            SIDIF.replace(
+                '"{{Visitenkarte|name={{{name|}}}}}" is defaultView of it\n', ""
+            ),
+            title="Demo",
+        )
         self.assertIsNone(error)
         markup = SMWTarget.getSMWTargets()["template"].generate(context.topics["Card"])
         self.assertNotIn("|wikitable=", markup)

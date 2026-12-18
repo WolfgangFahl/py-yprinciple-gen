@@ -4,12 +4,14 @@ Created on 18.01.2023
 @author: wf
 """
 
+import os
 import sys
 from dataclasses import dataclass
 from typing import List
 
 from meta.metamodel import Context
 from meta.mw import SMWAccess
+from wikibot3rd.wikiuser import WikiUser
 
 from tests.basemwtest import BaseMediawikiTest
 from yprinciple.smw_targets import SMWTarget
@@ -107,4 +109,33 @@ class BaseSemanticMediawikiTest(BaseMediawikiTest):
         context, error, _errMsg = Context.fromWikiContext(mw_context, debug=self.debug)
         self.assertIsNone(error)
         cc = ContextContext(smwAccess, context)
+        return cc
+
+    def need_wiki(self, wikiId: str):
+        """
+        make sure the given wiki is accessible
+
+        skips the test if the wiki is not public and no wiki user is configured
+
+        Args:
+            wikiId(str): the wikiId of the wiki to read from
+        """
+        configured = os.path.isfile(WikiUser.iniFilePath(wikiId))
+        if not configured and wikiId not in self.public_wikis:
+            self.skipTest(f"no wiki user configured for non public wiki {wikiId}")
+        self.getWikiUser(wikiId, save=True)
+
+    def get_cc(self, wikiId: str, context_name: str) -> ContextContext:
+        """
+        get the context for the given wiki and context name
+
+        Args:
+            wikiId(str): the wikiId of the wiki to read from
+            context_name(str): the name of the context
+
+        Returns:
+            ContextContext: the context with its wiki access
+        """
+        self.need_wiki(wikiId)
+        cc = self.getContextContext(wikiId, context_name)
         return cc
